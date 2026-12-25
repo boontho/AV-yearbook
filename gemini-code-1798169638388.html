@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 Milestones Flipbook — Viewer & PDF Exporter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #18181b;
+      color: #f4f4f5;
+      margin: 0;
+    }
+    .font-serif-editorial { font-family: 'Playfair Display', serif; }
+
+    /* Hide editor buttons on viewer */
+    .image-edit-btn { display: none !important; }
+
+    /* Page card styling */
+    .flip-page {
+      width: 480px;
+      height: 640px;
+      margin: 24px auto;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-sizing: border-box;
+    }
+
+    /* Clean multi-page PDF export for Heyzine */
+    @media print {
+      @page {
+        size: 480px 640px;
+        margin: 0;
+      }
+      body {
+        background: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #toolbar, #empty-state {
+        display: none !important;
+      }
+      #pages-container {
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .flip-page {
+        width: 480px !important;
+        height: 640px !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .flip-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Toolbar (hidden automatically when printing to PDF) -->
+  <div id="toolbar" class="sticky top-0 z-50 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <span class="font-bold text-emerald-400 tracking-wide text-sm">2026 MILESTONES</span>
+      <span id="page-count" class="text-xs px-2.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">No file loaded</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="cursor-pointer bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
+        Load JSON File
+        <input id="json-input" type="file" accept=".json" class="hidden" />
+      </label>
+      <button id="export-html-btn" disabled class="bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
+        Download Standalone HTML
+      </button>
+      <button id="print-pdf-btn" disabled class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">
+        Save as PDF (Heyzine)
+      </button>
+    </div>
+  </div>
+
+  <!-- Empty State -->
+  <div id="empty-state" class="max-w-lg mx-auto mt-24 p-8 rounded-2xl bg-zinc-900 border border-zinc-800 text-center">
+    <h1 class="text-xl font-bold text-white mb-2">JSON to HTML &amp; PDF Converter</h1>
+    <p class="text-sm text-zinc-400 mb-6">
+      Click <strong>Load JSON File</strong> above and select your
+      <code class="text-emerald-400">flipbook_2026_backup_2026-12-25 (17).json</code> file to view all pages,
+      print to PDF for Heyzine, or download a self-contained HTML file.
+    </p>
+  </div>
+
+  <!-- Rendered Flipbook Pages -->
+  <div id="pages-container" class="py-6"></div>
+
+  <script>
+    let loadedPages = [];
+
+    const jsonInput = document.getElementById('json-input');
+    const pagesContainer = document.getElementById('pages-container');
+    const emptyState = document.getElementById('empty-state');
+    const pageCount = document.getElementById('page-count');
+    const printBtn = document.getElementById('print-pdf-btn');
+    const exportHtmlBtn = document.getElementById('export-html-btn');
+
+    function renderPages(pages) {
+      pagesContainer.innerHTML = '';
+      pages.forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = 'flip-page';
+        div.style.background = p.bg || '#ffffff';
+        div.style.color = p.color || '#111827';
+        div.innerHTML = p.html || '';
+        pagesContainer.appendChild(div);
+      });
+      emptyState.style.display = 'none';
+      pageCount.textContent = `${pages.length} pages loaded`;
+      printBtn.disabled = false;
+      exportHtmlBtn.disabled = false;
+    }
+
+    jsonInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data)) throw new Error('JSON must be an array of pages.');
+          loadedPages = data;
+          renderPages(loadedPages);
+        } catch (err) {
+          alert('Could not read JSON file: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    printBtn.addEventListener('click', () => {
+      window.print();
+    });
+
+    exportHtmlBtn.addEventListener('click', () => {
+      const embeddedPages = loadedPages.map(p => `
+        <div class="flip-page" style="background:${p.bg || '#ffffff'};color:${p.color || '#111827'};">
+          ${p.html || ''}
+        </div>
+      `).join('\n');
+
+      const standaloneHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 Milestones Flipbook</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #18181b; margin: 0; }
+    .font-serif-editorial { font-family: 'Playfair Display', serif; }
+    .image-edit-btn { display: none !important; }
+    .flip-page {
+      width: 480px; height: 640px; margin: 24px auto;
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.45);
+      display: flex; flex-direction: column; position: relative; box-sizing: border-box;
+    }
+    @media print {
+      @page { size: 480px 640px; margin: 0; }
+      body { background: none !important; margin: 0 !important; padding: 0 !important; }
+      #print-bar { display: none !important; }
+      .flip-page {
+        margin: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+        page-break-after: always; break-after: page;
+        -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+      }
+      .flip-page:last-child { page-break-after: auto; break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div id="print-bar" class="sticky top-0 z-50 bg-zinc-900/95 border-b border-zinc-800 px-6 py-3 flex justify-between items-center">
+    <span class="font-bold text-emerald-400 text-sm">2026 MILESTONES (${loadedPages.length} Pages)</span>
+    <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">
+      Save as PDF (Heyzine)
+    </button>
+  </div>
+  <div class="py-6">${embeddedPages}</div>
+</body>
+</html>`;
+
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([standaloneHtml], { type: 'text/html' }));
+      a.download = 'flipbook_2026_final.html';
+      a.click();
+    });
+  </script>
+</body>
+</html>
